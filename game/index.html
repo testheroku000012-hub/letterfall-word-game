@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Letterfall — Type the Words. Beat the Fall.</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #0b1220; color: #e2e8f0; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+  #app { max-width: 980px; margin: 0 auto; padding: 14px 14px 24px; }
+  header { text-align: center; margin-bottom: 10px; }
+  header h1 { font-size: 44px; letter-spacing: 6px; color: #fbbf24; text-shadow: 0 3px 0 #92400e, 0 6px 18px rgba(0,0,0,.6); }
+  header h1 .fall { color: #38bdf8; text-shadow: 0 3px 0 #075985, 0 6px 18px rgba(0,0,0,.6); }
+  header p { color: #94a3b8; font-size: 15px; margin-top: 2px; }
+  #hud { display: flex; gap: 10px; justify-content: space-between; margin: 10px 0; flex-wrap: wrap; }
+  .stat { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 8px 14px; min-width: 120px; text-align: center; }
+  .stat .label { font-size: 11px; letter-spacing: 2px; color: #94a3b8; text-transform: uppercase; }
+  .stat .value { font-size: 24px; font-weight: 800; color: #f8fafc; }
+  .stat .value.hot { color: #fbbf24; }
+  #levelbar { height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; margin: 0 0 10px; border: 1px solid #334155; }
+  #levelfill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #fbbf24); transition: width .3s; }
+  #stage { position: relative; border: 2px solid #334155; border-radius: 14px; overflow: hidden; background: #0f172a; }
+  #game { display: block; width: 100%; height: auto; }
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(2, 6, 23, .82); z-index: 5; padding: 12px; overflow-y: auto; }
+  .overlay.hidden { display: none; }
+  .panel { background: #1e293b; border: 1px solid #475569; border-radius: 16px; padding: 16px 22px; max-width: 620px; width: 100%; text-align: center; box-shadow: 0 18px 50px rgba(0,0,0,.55); margin: auto; }
+  .panel h2 { font-size: 24px; color: #fbbf24; letter-spacing: 2px; margin-bottom: 4px; }
+  .panel h3 { font-size: 13px; color: #38bdf8; letter-spacing: 2px; text-transform: uppercase; margin: 10px 0 4px; }
+  .panel p, .panel li { font-size: 14px; line-height: 1.45; color: #cbd5e1; }
+  .panel ul { text-align: left; margin: 0 auto; max-width: 520px; padding-left: 20px; }
+  .panel li { margin: 4px 0; }
+  .panel li b { color: #f8fafc; }
+  .bigbtn { margin-top: 12px; font-size: 18px; font-weight: 800; letter-spacing: 2px; color: #0b1220; background: linear-gradient(180deg, #fde68a, #f59e0b); border: none; border-radius: 12px; padding: 11px 28px; cursor: pointer; box-shadow: 0 6px 0 #92400e; }
+  .bigbtn:hover { filter: brightness(1.08); }
+  .bigbtn:active { transform: translateY(3px); box-shadow: 0 3px 0 #92400e; }
+  #tray { margin-top: 10px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 10px 14px; }
+  #tray .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #wordbox { display: flex; gap: 6px; min-height: 46px; align-items: center; flex: 1; flex-wrap: wrap; }
+  .chip { min-width: 38px; height: 44px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: #0b1220; background: #fde68a; border-radius: 8px; border-bottom: 4px solid #b45309; }
+  .chip.rare { background: #fca5a5; border-bottom-color: #991b1b; }
+  #wordbox .empty { color: #64748b; font-size: 15px; }
+  #valid { font-size: 14px; font-weight: 700; padding: 6px 12px; border-radius: 99px; background: #334155; color: #94a3b8; white-space: nowrap; }
+  #valid.ok { background: #14532d; color: #86efac; }
+  #valid.no { background: #7f1d1d; color: #fca5a5; }
+  .sbtn { font-size: 15px; font-weight: 800; letter-spacing: 1px; padding: 10px 16px; border-radius: 10px; border: none; cursor: pointer; }
+  #submitBtn { background: #22c55e; color: #052e16; }
+  #clearBtn { background: #334155; color: #e2e8f0; }
+  #pauseBtn { background: #334155; color: #e2e8f0; }
+  #hint { margin-top: 8px; font-size: 13px; color: #94a3b8; }
+  #found { margin-top: 10px; background: #111c33; border: 1px solid #1e293b; border-radius: 12px; padding: 10px 14px; min-height: 52px; }
+  #found .label { font-size: 11px; letter-spacing: 2px; color: #64748b; text-transform: uppercase; margin-bottom: 4px; }
+  #foundList { font-size: 15px; color: #cbd5e1; line-height: 1.6; }
+  #foundList b { color: #fbbf24; }
+  #toast { position: absolute; left: 50%; top: 38%; transform: translateX(-50%); font-size: 34px; font-weight: 900; color: #fde68a; text-shadow: 0 3px 12px rgba(0,0,0,.8); pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 4; white-space: nowrap; }
+  #toast.show { opacity: 1; }
+  footer { text-align: center; color: #475569; font-size: 12px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>LETTER<span class="fall">FALL</span></h1>
+    <p>Type the words. Beat the fall. Letters rain down — bank real words before they hit the floor.</p>
+  </header>
+
+  <div id="hud">
+    <div class="stat"><div class="label">Score</div><div class="value" id="score">0</div></div>
+    <div class="stat"><div class="label">Best</div><div class="value" id="best">0</div></div>
+    <div class="stat"><div class="label">Level</div><div class="value" id="level">1</div></div>
+    <div class="stat"><div class="label">Lives</div><div class="value" id="lives">&#10084;&#10084;&#10084;</div></div>
+    <div class="stat"><div class="label">Combo</div><div class="value" id="combo">&times;1</div></div>
+  </div>
+  <div id="levelbar"><div id="levelfill"></div></div>
+
+  <div id="stage">
+    <canvas id="game" width="960" height="560"></canvas>
+    <div id="toast"></div>
+
+    <div class="overlay" id="overlayStart">
+      <div class="panel">
+        <h2>HOW TO PLAY</h2>
+        <p><b>Letterfall</b> — the twist: the letters <b>fall</b>, and your typing is the only thing that catches them.</p>
+        <h3>Rules</h3>
+        <ul>
+          <li>Letters rain down the board. <b>Type letters</b> (or click tiles) to build a word in the tray.</li>
+          <li>Press <b>Enter</b> to bank a real word: its tiles pop and you score their letter values &times; a length bonus.</li>
+          <li>Bank words in a row to grow your <b>combo</b> multiplier up to &times;3.</li>
+          <li>A tile that hits the floor <b>burns</b> — you lose a life. Three lives, then it is over.</li>
+          <li>Every <b>150 points</b> you level up: the rain falls faster and drops more letters.</li>
+        </ul>
+        <h3>Controls</h3>
+        <ul>
+          <li><b>Keyboard:</b> type letters &middot; <b>Backspace</b> undo &middot; <b>Enter</b> bank word &middot; <b>Esc</b> pause</li>
+          <li><b>Mouse:</b> click tiles to add them &middot; click SUBMIT to bank &middot; click CLEAR to empty the tray</li>
+        </ul>
+        <button class="bigbtn" id="startBtn">START PLAYING</button>
+        <p style="margin-top:10px;font-size:13px;">Rare letters (J, Q, X, Z) are worth more. Long words pay a length bonus.</p>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="overlayOver">
+      <div class="panel">
+        <h2>GAME OVER</h2>
+        <p>The rain won this time.</p>
+        <h3>Final score</h3>
+        <p style="font-size:42px;font-weight:900;color:#fbbf24;" id="finalScore">0</p>
+        <p id="finalStats">Best word — · Words banked —</p>
+        <button class="bigbtn" id="againBtn">PLAY AGAIN</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="overlayPause">
+      <div class="panel">
+        <h2>PAUSED</h2>
+        <p>Take a breath. The letters are waiting.</p>
+        <button class="bigbtn" id="resumeBtn">RESUME</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tray">
+    <div class="row">
+      <div id="wordbox"><span class="empty">Type letters to build a word&hellip;</span></div>
+      <span id="valid">—</span>
+      <button class="sbtn" id="clearBtn">CLEAR</button>
+      <button class="sbtn" id="submitBtn">SUBMIT &#9166;</button>
+      <button class="sbtn" id="pauseBtn">II PAUSE</button>
+    </div>
+    <div id="hint">Tip: 3+ letters make a word. Green tray = a real word. Watch the red line — tiles below it burn a life.</div>
+  </div>
+
+  <div id="found">
+    <div class="label">Words banked</div>
+    <div id="foundList">Nothing yet — bank your first word!</div>
+  </div>
+
+  <footer>Letterfall — an original word game. No network, no install, just you against the rain.</footer>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
